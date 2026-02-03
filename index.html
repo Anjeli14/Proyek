@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pengaduan - SMK SWASTA ISLAM PROYEK UISU SIANTAR</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/croppie/2.6.5/croppie.min.css" />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/croppie/2.6.5/croppie.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root { --primary: #1a2a6c; --secondary: #b21f1f; --accent: #fdbb2d; --success: #27ae60; --light: #f4f7f6; --danger: #e74c3c; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--light); color: #333; overflow-x: hidden; }
+        
+        /* --- AUTH STYLE --- */
+        #auth-screen { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(to right, #1a2a6c, #b21f1f); padding: 20px; box-sizing: border-box; }
+        .auth-card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 100%; max-width: 400px; text-align: center; }
+        .pass-container { position: relative; width: 100%; }
+        .pass-container i { position: absolute; right: 15px; top: 25px; cursor: pointer; color: #777; }
+        .auth-card input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; }
+        .btn-auth { width: 100%; padding: 12px; border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; margin-top: 10px; }
+
+        /* --- APP STYLE --- */
+        #app-content { display: none; }
+        header { background: var(--primary); color: white; padding: 0 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; height: 60px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        .sidebar { position: fixed; left: -260px; top: 0; width: 250px; height: 100%; background: #2c3e50; transition: 0.3s; z-index: 2000; padding-top: 60px; box-shadow: 5px 0 15px rgba(0,0,0,0.2); }
+        .sidebar.active { left: 0; }
+        .sidebar a { display: block; color: white; padding: 15px 20px; text-decoration: none; border-bottom: 1px solid #34495e; cursor: pointer; transition: 0.2s; }
+        .sidebar a:hover { background: #34495e; padding-left: 25px; }
+        
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1500; }
+
+        .container { padding: 20px; max-width: 800px; margin: auto; }
+        .frm-card { display: none; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); margin-bottom: 20px; animation: fadeIn 0.4s; }
+        .frm-card.active { display: block; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .profile-header-box { display: flex; align-items: center; gap: 10px; }
+        .avatar-circle { width: 35px; height: 35px; border-radius: 50%; object-fit: cover; border: 2px solid white; background: #ddd; }
+        .profile-main-img { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary); background: #eee; }
+
+        .post-card { background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; border-left: 5px solid var(--primary); box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .post-user { font-weight: bold; color: var(--secondary); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+        .post-text { margin: 10px 0; font-size: 15px; line-height: 1.5; }
+        .comment-section { background: #f9f9f9; padding: 10px; border-radius: 8px; margin-top: 10px; font-size: 13px; border: 1px solid #eee; max-height: 200px; overflow-y: auto; }
+        .comment-item { padding: 8px 0; border-bottom: 1px solid #eee; }
+        .comment-input-box { display: flex; gap: 5px; margin-top: 10px; }
+        
+        input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; margin-bottom: 10px; font-family: inherit; }
+        .star-rating { color: #ccc; cursor: pointer; font-size: 22px; margin: 10px 0; }
+        .star-rating i.active { color: var(--accent); }
+        
+        button { cursor: pointer; border-radius: 8px; border: none; font-weight: bold; transition: 0.2s; }
+        button:active { transform: scale(0.98); }
+        .btn-send { background: var(--success); color: white; padding: 12px; width: 100%; font-size: 16px; }
+        
+        .admin-only-box { background: #fff3f3; padding: 15px; border-radius: 8px; border: 1px dashed #b21f1f; margin-bottom: 15px; }
+        .status-badge { padding: 3px 10px; border-radius: 15px; font-size: 10px; font-weight: bold; color: white; float: right; text-transform: uppercase; }
+        .feedback-box { background: #e8f4fd; border-left: 4px solid #3498db; padding: 10px; margin-top: 10px; border-radius: 5px; font-size: 13px; }
+
+        .danger-zone { margin-top: 30px; border-top: 2px solid #eee; padding-top: 20px; }
+        .btn-danger { background: var(--danger); color: white; padding: 10px; width: 100%; font-size: 14px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen">
+        <div class="auth-card">
+            <h2 id="auth-title">Login</h2>
+            <input type="email" id="auth-email" placeholder="Email">
+            <div class="pass-container">
+                <input type="password" id="auth-pass" placeholder="Password">
+                <i class="fas fa-eye" onclick="lihatPassword(this)"></i>
+            </div>
+            <button id="btn-login" class="btn-auth" style="background:var(--primary)" onclick="prosesAuth('login')">MASUK</button>
+            <button id="btn-reg" class="btn-auth" style="background:var(--secondary); display:none;" onclick="prosesAuth('register')">DAFTAR SEKARANG</button>
+            <p id="toggle-text" style="font-size:12px; margin-top:15px; cursor:pointer;" onclick="toggleAuth()">
+                Belum punya akun? <b style="color:var(--secondary)">Daftar</b>
+            </p>
+        </div>
+    </div>
+
+    <div id="app-content">
+        <div class="overlay" onclick="toggleMenu()"></div>
+        
+        <div class="sidebar" id="mySidebar">
+            <div style="padding: 20px; color: white; border-bottom: 1px solid #444; margin-bottom: 10px;">
+                <b>MENU UTAMA</b>
+            </div>
+            <a onclick="openFrm('p-input')"><i class="fas fa-edit"></i> Buat Laporan</a>
+            <a onclick="openFrm('p-feed')"><i class="fas fa-comments"></i> Aspirasi Publik</a>
+            <a onclick="openFrm('p-privacy')"><i class="fas fa-shield-alt"></i> Kebijakan Privasi</a>
+            <a onclick="logout()" style="color:#ff7675;"><i class="fas fa-power-off"></i> Keluar</a>
+        </div>
+
+        <header>
+            <div onclick="toggleMenu()" style="cursor:pointer; font-size: 20px;"><i class="fas fa-bars"></i></div>
+            <div style="text-align: center;"><b style="font-size: 13px; display: block;">SMK UISU SIANTAR</b><small style="font-size: 9px; opacity: 0.8;">E-REPORT SYSTEM</small></div>
+            <div class="profile-header-box" onclick="openFrm('p-profile')" style="cursor: pointer;">
+                <span id="user-display" style="font-size:10px; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
+                <img id="header-avatar" class="avatar-circle" src="https://via.placeholder.com/100">
+            </div>
+        </header>
+
+        <div class="container">
+            
+            <div id="p-profile" class="frm-card">
+                <h2><i class="fas fa-user-circle"></i> Profil Saya</h2>
+                <center>
+                    <div id="crop-area" style="display:none; margin-bottom: 20px;">
+                        <div id="upload-demo"></div>
+                        <button class="btn-send" id="btn-crop-done">POTONG & TERAPKAN</button>
+                    </div>
+                    <img id="profile-img-preview" class="profile-main-img" src="https://via.placeholder.com/150">
+                    <div style="display:flex; justify-content:center; gap:10px; margin:20px 0;">
+                        <button onclick="document.getElementById('upload-file').click()" style="background:#ddd; color:#333; padding:8px 15px; font-size: 12px;">Ubah Foto</button>
+                        <button onclick="hapusFoto()" style="background:#ffebee; color:#d32f2f; padding:8px 15px; font-size: 12px;">Hapus</button>
+                    </div>
+                    <input type="file" id="upload-file" accept="image/*" style="display:none;">
+                </center>
+                <label><b>Nama Pengguna</b></label>
+                <input type="text" id="prof-nama" placeholder="Contoh: Budi Santoso">
+                <button class="btn-send" onclick="simpanProfil()">SIMPAN PERUBAHAN</button>
+
+                <div class="danger-zone">
+                    <small style="color:red; font-weight:bold;">ZONA BERBAHAYA</small>
+                    <button class="btn-danger" onclick="hapusAkunPermanen()">
+                        <i class="fas fa-user-slash"></i> HAPUS AKUN PERMANEN
+                    </button>
+                </div>
+            </div>
+
+            <div id="p-input" class="frm-card active">
+                <h2><i class="fas fa-edit"></i> Tulis Aspirasi</h2>
+                <div class="admin-only-box">
+                    <small style="color:var(--secondary); font-weight:bold; display:block; margin-bottom:10px;"><i class="fas fa-lock"></i> DATA VALIDASI INTERNAL</small>
+                    <input type="text" id="pel-internal-id" readonly style="background: #eee; font-weight: bold; color: #555;">
+                    <input type="text" id="pel-nis" placeholder="Masukkan NIS Anda">
+                    <input type="text" id="pel-status" placeholder="Masukkan (kls/ortu siswa)">
+                </div>
+                <b>DETAIL LAPORAN:</b>
+                <select id="pel-kat-id">
+                    <option value="">-- Pilih Kategori --</option>
+                    <option value="Sarana & Prasarana">Sarana & Prasarana</option>
+                    <option value="Keamanan / Bullying">Keamanan / Bullying</option>
+                    <option value="Kebersihan">Kebersihan</option>
+                    <option value="Layanan Guru">Layanan Guru</option>
+                </select>
+                <input type="text" id="pel-lok" placeholder="Lokasi Kejadian">
+                <textarea id="pel-ket" rows="4" placeholder="Ceritakan detail kejadian secara jelas..."></textarea>
+                <div class="star-rating" id="star-box">
+                    <span style="font-size: 14px; color: #555;">Rating Kepuasan Sekolah:</span><br>
+                    <i class="fas fa-star" data-value="1" onclick="setStar(1)"></i>
+                    <i class="fas fa-star" data-value="2" onclick="setStar(2)"></i>
+                    <i class="fas fa-star" data-value="3" onclick="setStar(3)"></i>
+                    <i class="fas fa-star" data-value="4" onclick="setStar(4)"></i>
+                    <i class="fas fa-star" data-value="5" onclick="setStar(5)"></i>
+                </div>
+                <input type="hidden" id="pel-rating" value="0">
+                <button class="btn-send" onclick="kirimLaporan()"><i class="fas fa-paper-plane"></i> KIRIM PENGADUAN</button>
+            </div>
+
+            <div id="p-feed" class="frm-card">
+                <h2><i class="fas fa-bullhorn"></i> Aspirasi Publik</h2>
+                <div id="feed-container">
+                    <p style="text-align:center; color:#777;">Memuat data...</p>
+                </div>
+            </div>
+
+            <div id="p-privacy" class="frm-card">
+                <h2><i class="fas fa-shield-alt"></i> Kebijakan Privasi</h2>
+                <div class="privacy-text">
+                    <p><b>Terakhir Diperbarui: 31 Januari 2026</b></p>
+                    <p>Aplikasi Sistem Pengaduan SMK UISU SIANTAR sangat menghargai privasi Anda. Kami mengumpulkan data berikut untuk kepentingan layanan pendidikan:</p>
+                    <ul>
+                        <li><b>Email:</b> Digunakan untuk verifikasi akun melalui Google Firebase Auth.</li>
+                        <li><b>NIS & Kelas:</b> Digunakan oleh pihak sekolah untuk validasi keaslian laporan.</li>
+                        <li><b>Isi Laporan & Lokasi:</b> Data ini akan tampil di publik (kecuali identitas NIS) agar siswa lain mendapatkan informasi terkait tindak lanjut fasilitas sekolah.</li>
+                    </ul>
+                    <p>Kami menjamin bahwa data Anda tersimpan aman di server Google Firebase dan tidak akan diperjualbelikan kepada pihak ketiga manapun.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- FIREBASE CONFIG ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBBofmTw98sK5mc1_YDJVrQh1f-Z8DA9NM",
+            authDomain: "pengaduan-sekolah-db3f9.firebaseapp.com",
+            databaseURL: "https://pengaduan-sekolah-db3f9-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "pengaduan-sekolah-db3f9",
+            appId: "1:914017569100:web:50dadc25884d821bf6a7e9"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const auth = firebase.auth();
+
+        let $uploadCrop;
+
+        // Init Croppie
+        $uploadCrop = $('#upload-demo').croppie({
+            viewport: { width: 160, height: 160, type: 'circle' },
+            boundary: { width: 250, height: 250 },
+            showZoomer: true
+        });
+
+        function generateRandomNumber() {
+            const rand = "ARS-" + Math.floor(10000 + Math.random() * 90000);
+            const el = document.getElementById('pel-internal-id');
+            if(el) el.value = rand;
+        }
+
+        function lihatPassword(el) {
+            const p = document.getElementById('auth-pass');
+            if(p.type === "password") {
+                p.type = "text";
+                el.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                p.type = "password";
+                el.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function toggleAuth() {
+            const isLogin = document.getElementById('btn-login').style.display !== 'none';
+            document.getElementById('auth-title').innerText = isLogin ? "Daftar Akun Baru" : "Login";
+            document.getElementById('btn-login').style.display = isLogin ? 'none' : 'block';
+            document.getElementById('btn-reg').style.display = isLogin ? 'block' : 'none';
+            document.getElementById('toggle-text').innerHTML = isLogin ? 'Sudah punya akun? <b style="color:var(--primary)">Login</b>' : 'Belum punya akun? <b style="color:var(--secondary)">Daftar</b>';
+        }
+
+        function prosesAuth(tipe) {
+            const e = document.getElementById('auth-email').value;
+            const p = document.getElementById('auth-pass').value;
+            if(!e || !p) return Swal.fire('Error', 'Isi email dan password!', 'error');
+
+            if(tipe === 'register') {
+                auth.createUserWithEmailAndPassword(e, p).then((u) => {
+                    u.user.sendEmailVerification().then(() => {
+                        Swal.fire('Berhasil!', 'Cek email untuk verifikasi.', 'success');
+                        auth.signOut();
+                        toggleAuth();
+                    });
+                }).catch(err => Swal.fire('Gagal Daftar', err.message, 'error'));
+            } else {
+                auth.signInWithEmailAndPassword(e, p).catch(err => Swal.fire('Gagal Login', 'Email/Password salah', 'error'));
+            }
+        }
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                if(user.emailVerified) {
+                    document.getElementById('auth-screen').style.display = 'none';
+                    document.getElementById('app-content').style.display = 'block';
+                    loadUserData(user.uid);
+                    loadFeed();
+                    generateRandomNumber();
+                } else {
+                    Swal.fire('Verifikasi Email', 'Silakan verifikasi email Anda terlebih dahulu!', 'warning');
+                    auth.signOut();
+                }
+            } else {
+                document.getElementById('auth-screen').style.display = 'flex';
+                document.getElementById('app-content').style.display = 'none';
+            }
+        });
+
+        function logout() { 
+            Swal.fire({ title: 'Keluar?', icon: 'question', showCancelButton: true }).then(r => { if(r.isConfirmed) auth.signOut(); });
+        }
+
+        // --- PROFILE LOGIC ---
+        function loadUserData(uid) {
+            db.ref('users/' + uid).on('value', snap => {
+                const data = snap.val();
+                const userName = data?.username || auth.currentUser.email.split('@')[0];
+                const inisial = userName.charAt(0).toUpperCase();
+                
+                document.getElementById('user-display').innerText = userName;
+                document.getElementById('prof-nama').value = data?.username || "";
+
+                const avatarDefault = `https://ui-avatars.com/api/?name=${inisial}&background=1a2a6c&color=fff`;
+                const finalPhoto = data?.photo || avatarDefault;
+                
+                document.getElementById('header-avatar').src = finalPhoto;
+                document.getElementById('profile-img-preview').src = finalPhoto;
+            });
+        }
+
+        document.getElementById('upload-file').onchange = function() {
+            let reader = new FileReader();
+            reader.onload = function (e) {
+                document.getElementById('crop-area').style.display = 'block';
+                document.getElementById('profile-img-preview').style.display = 'none';
+                $uploadCrop.croppie('bind', { url: e.target.result });
+            }
+            reader.readAsDataURL(this.files[0]);
+        };
+
+        document.getElementById('btn-crop-done').onclick = function() {
+            $uploadCrop.croppie('result', { type: 'base64', size: 'viewport', circle: true }).then(function (resp) {
+                document.getElementById('profile-img-preview').src = resp;
+                document.getElementById('profile-img-preview').style.display = 'block';
+                document.getElementById('crop-area').style.display = 'none';
+            });
+        };
+
+        function simpanProfil() {
+            const nama = document.getElementById('prof-nama').value;
+            const foto = document.getElementById('profile-img-preview').src;
+            if(!nama) return Swal.fire('Error', 'Nama wajib diisi', 'warning');
+            
+            db.ref('users/' + auth.currentUser.uid).update({
+                username: nama,
+                photo: foto.startsWith('data:image') ? foto : (foto.includes('placeholder') ? "" : foto)
+            }).then(() => Swal.fire('Sukses', 'Profil berhasil diperbarui!', 'success'));
+        }
+
+        function hapusFoto() {
+            db.ref('users/' + auth.currentUser.uid).update({ photo: "" })
+            .then(() => Swal.fire('Dihapus', 'Foto profil dihapus.', 'info'));
+        }
+
+        // --- LAPORAN LOGIC ---
+        function setStar(n) {
+            document.getElementById('pel-rating').value = n;
+            document.querySelectorAll('#star-box i').forEach((s, i) => {
+                s.classList.toggle('active', i < n);
+            });
+        }
+
+        async function kirimLaporan() {
+            const user = auth.currentUser;
+            const uid = user.uid;
+            const data = {
+                internal_id: document.getElementById('pel-internal-id').value,
+                nis: document.getElementById('pel-nis').value,
+                kelas: document.getElementById('pel-status').value,
+                kategori: document.getElementById('pel-kat-id').value,
+                lokasi: document.getElementById('pel-lok').value,
+                keterangan: document.getElementById('pel-ket').value,
+                rating: parseInt(document.getElementById('pel-rating').value),
+                status: "Menunggu",
+                feedback: "-",
+                uid: uid,
+                tanggal: new Date().toLocaleString('id-ID')
+            };
+
+            if(!data.nis || !data.kategori || !data.keterangan || data.rating === 0) {
+                return Swal.fire('Lengkapi', 'Mohon lengkapi data dan rating!', 'warning');
+            }
+
+            // Ambil data profil terbaru untuk ditempel di laporan
+            const userSnap = await db.ref('users/' + uid).once('value');
+            const uData = userSnap.val();
+            data.pelapor = uData?.username || user.email.split('@')[0];
+            data.pelapor_foto = uData?.photo || "";
+
+            db.ref('pengaduan').push(data).then(() => {
+                Swal.fire('Berhasil', 'Laporan Anda sedang kami tinjau.', 'success');
+                // Reset form
+                ['pel-nis', 'pel-status', 'pel-kat-id', 'pel-lok', 'pel-ket'].forEach(id => document.getElementById(id).value = "");
+                setStar(0);
+                generateRandomNumber();
+                openFrm('p-feed');
+            });
+        }
+
+        function loadFeed() {
+            db.ref('pengaduan').on('value', snap => {
+                const container = document.getElementById('feed-container');
+                container.innerHTML = "";
+                
+                if(!snap.exists()) {
+                    container.innerHTML = "<p style='text-align:center; color:#999; margin-top:20px;'>Belum ada laporan masuk.</p>";
+                    return;
+                }
+
+                let entries = [];
+                snap.forEach(child => { entries.push({key: child.key, ...child.val()}); });
+                entries.reverse().forEach(d => {
+                    let badgeColor = d.status === "Selesai" ? "#27ae60" : (d.status === "Proses" ? "#f39c12" : "#d63031");
+                    let btnHapus = d.uid === auth.currentUser.uid ? `<button onclick="hapusData('${d.key}', 'pengaduan')" style="float:right; background:none; color:#ff4d4d;"><i class="fas fa-trash"></i></button>` : "";
+                    let fbHtml = (d.feedback && d.feedback !== "-") ? `<div class="feedback-box"><b><i class="fas fa-reply"></i> Respon Sekolah:</b><br>${d.feedback}</div>` : "";
+                    let pImg = d.pelapor_foto || `https://ui-avatars.com/api/?name=${d.pelapor}&background=random&color=fff`;
+
+                    let html = `
+                        <div class="post-card">
+                            <span class="status-badge" style="background:${badgeColor}">${d.status}</span>
+                            ${btnHapus}
+                            <div class="post-user">
+                                <img src="${pImg}" class="avatar-circle">
+                                <div>${d.pelapor} <br><small style="font-weight:normal; color:#999; font-size:10px;">${d.tanggal}</small></div>
+                            </div>
+                            <div class="post-text">
+                                <span style="font-size:10px; background:#f0f0f0; padding:2px 6px; border-radius:4px; font-weight:bold;">#${d.kategori}</span>
+                                <small style="color:#777; font-size:9px; margin-left:5px;">ID: ${d.internal_id}</small><br>
+                                <b style="color:var(--primary);"><i class="fas fa-map-marker-alt"></i> ${d.lokasi || 'Lokasi Umum'}</b><br>
+                                ${d.keterangan}
+                            </div>
+                            <div style="color:#fdbb2d; font-size:12px;">${"★".repeat(d.rating)}${"☆".repeat(5-d.rating)}</div>
+                            ${fbHtml}
+                            <div class="comment-section" id="box-komentar-${d.key}"></div>
+                            <div class="comment-input-box">
+                                <input type="text" id="input-komentar-${d.key}" placeholder="Tambah komentar...">
+                                <button onclick="kirimKomentar('${d.key}')" style="background:var(--primary); color:white; padding:0 15px; border-radius:8px;">Kirim</button>
+                            </div>
+                        </div>`;
+                    container.innerHTML += html;
+                    loadComments(d.key);
+                });
+            });
+        }
+
+        async function kirimKomentar(postKey) {
+            const input = document.getElementById('input-komentar-' + postKey);
+            const teks = input.value.trim();
+            if(!teks) return;
+
+            const uSnap = await db.ref('users/' + auth.currentUser.uid).once('value');
+            const uData = uSnap.val();
+
+            db.ref('pengaduan/' + postKey + '/komentar').push({
+                uid: auth.currentUser.uid,
+                user: uData?.username || auth.currentUser.email.split('@')[0], 
+                foto: uData?.photo || "",
+                teks: teks,
+                timestamp: firebase.database.ServerValue.TIMESTAMP
+            });
+            input.value = "";
+        }
+
+        function loadComments(postKey) {
+            db.ref('pengaduan/' + postKey + '/komentar').on('value', snap => {
+                const box = document.getElementById('box-komentar-' + postKey);
+                if(!box) return;
+                box.innerHTML = "";
+                snap.forEach(c => {
+                    const comm = c.val();
+                    const ava = comm.foto || `https://ui-avatars.com/api/?name=${comm.user}&background=random&color=fff`;
+                    let delBtn = comm.uid === auth.currentUser.uid ? `<i class="fas fa-times" onclick="hapusData('${postKey}', 'komentar', '${c.key}')" style="color:red; float:right; cursor:pointer; font-size:10px;"></i>` : "";
+                    box.innerHTML += `
+                        <div class="comment-item">
+                            <img src="${ava}" style="width:18px; height:18px; border-radius:50%; vertical-align:middle; margin-right:5px;">
+                            <b>${comm.user}:</b> ${comm.teks} ${delBtn}
+                        </div>`;
+                });
+            });
+        }
+
+        // --- NAVIGASI ---
+        function toggleMenu() {
+            document.getElementById('mySidebar').classList.toggle('active');
+            document.querySelector('.overlay').style.display = document.getElementById('mySidebar').classList.contains('active') ? 'block' : 'none';
+        }
+        
+        function openFrm(id) {
+            document.querySelectorAll('.frm-card').forEach(c => c.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(window.innerWidth < 768) {
+                document.getElementById('mySidebar').classList.remove('active');
+                document.querySelector('.overlay').style.display = 'none';
+            }
+            window.scrollTo(0,0);
+        }
+
+        function hapusData(key, tipe, commKey = null) {
+            Swal.fire({ title: 'Hapus data ini?', icon: 'warning', showCancelButton: true }).then((r) => {
+                if (r.isConfirmed) {
+                    if (tipe === 'pengaduan') db.ref('pengaduan/' + key).remove();
+                    else db.ref('pengaduan/' + key + '/komentar/' + commKey).remove();
+                }
+            });
+        }
+
+        function hapusAkunPermanen() {
+            Swal.fire({
+                title: 'Hapus Akun?',
+                text: "Semua laporan dan data profil Anda akan hilang permanen!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Ya, Hapus'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const user = auth.currentUser;
+                    db.ref('users/' + user.uid).remove().then(() => {
+                        user.delete().then(() => {
+                            Swal.fire('Terhapus', 'Akun telah dihapus.', 'success');
+                        }).catch(() => Swal.fire('Error', 'Silakan login ulang lalu coba lagi.', 'error'));
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>
